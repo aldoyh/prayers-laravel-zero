@@ -7,7 +7,7 @@ The Prayers CLI now includes a comprehensive Adhan player with support for multi
 
 | Variant | Description | Status |
 |---------|-------------|--------|
-| `mshary` | Mishary Alafasy - one full-band stereo recording for all 5 prayers (default) | ✅ Available |
+| `mshary` | Mishary Alafasy - `mshary.m4a` for Dhuhr/Asr/Maghrib/Isha, `fajr.m4a` (with "as-salatu khayrun min an-nawm") for Fajr (default) | ✅ Available |
 | `makkah` | Makkah Al-Mukarramah | ⚠️ Partial (add more files) |
 | `madinah` | Madinah Al-Munawwarah | ⚠️ Partial (add more files) |
 | `generic` | Simple notification tones | ✅ Available |

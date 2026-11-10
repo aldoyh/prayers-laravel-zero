@@ -12,7 +12,7 @@ if [[ -z "$PRAYER" ]]; then
 fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-AUDIO_FILE="$SCRIPT_DIR/storage/adhan/mshary/mshary.m4a"
+AUDIO_DIR="$SCRIPT_DIR/storage/adhan/mshary"
 
 # Arabic prayer name mapping
 arabic_name() {
@@ -34,7 +34,8 @@ osascript <<APPLESCRIPT
 display notification "$SUBTITLE" with title "🕌 وقت الصلاة" subtitle "$PRAYER Prayer Time" sound name "Ping"
 APPLESCRIPT
 
-# Audio: Mishary adhan (same recording for every prayer), fall back to system Ping
+# Audio: Mishary adhan (Fajr has its own file with the extra Fajr line), fall back to system Ping
+if [[ "$PRAYER" == "Fajr" && -f "$AUDIO_DIR/fajr.m4a" ]]; then AUDIO_FILE="$AUDIO_DIR/fajr.m4a"; else AUDIO_FILE="$AUDIO_DIR/mshary.m4a"; fi
 if [[ -f "$AUDIO_FILE" ]]; then
     afplay "$AUDIO_FILE" &
 else

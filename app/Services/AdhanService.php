@@ -126,7 +126,7 @@ class AdhanService
             'mshary' => [
                 'name'  => 'Mishary Alafasy',
                 'files' => [
-                    'Fajr'    => 'mshary/mshary.m4a',
+                    'Fajr'    => 'mshary/fajr.m4a', // includes "as-salatu khayrun min an-nawm"
                     'Dhuhr'   => 'mshary/mshary.m4a',
                     'Asr'     => 'mshary/mshary.m4a',
                     'Maghrib' => 'mshary/mshary.m4a',
