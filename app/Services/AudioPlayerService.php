@@ -63,15 +63,22 @@ class AudioPlayerService
      * @param  string      $filePath Absolute path to the audio file
      * @param  string      $player   Player name (afplay, ffplay)
      * @param  string|null $label    Optional label for logging
+     * @param  int|null    $duration Optional duration in seconds (null = full file)
      * @return bool Success
      */
-    public function play(string $filePath, string $player, ?string $label = null): bool
+    public function play(string $filePath, string $player, ?string $label = null, ?int $duration = null): bool
     {
         if (! file_exists($filePath)) {
             throw new RuntimeException("Audio file not found: $filePath");
         }
 
         $filePath = $this->trimSilenceFromEnd($filePath);
+
+        // If duration specified, extract just that portion
+        if ($duration !== null && $duration > 0) {
+            $filePath = $this->trimToDuration($filePath, $duration);
+        }
+
         $escaped = escapeshellarg($filePath);
 
         if ($player === 'afplay') {
@@ -106,6 +113,44 @@ class AudioPlayerService
 
         $command = 'ffmpeg -i ' . escapeshellarg($filePath) .
                    ' -af silenceremove=1:0:-50dB -c:a alac -y ' . escapeshellarg($tempFile) . ' 2>&1';
+
+        exec($command, $output, $exitCode);
+
+        if ($exitCode !== 0) {
+            @unlink($tempFile);
+
+            return $filePath;
+        }
+
+        // Register shutdown function to clean up the temp file after playback
+        register_shutdown_function(function () use ($tempFile): void {
+            @unlink($tempFile);
+        });
+
+        return $tempFile;
+    }
+
+    /**
+     * Trim audio to a specific duration using ffmpeg.
+     *
+     * @param  string $filePath Original file path
+     * @param  int    $seconds  Duration in seconds
+     * @return string Path to the trimmed file (or original if ffmpeg unavailable)
+     */
+    public function trimToDuration(string $filePath, int $seconds): string
+    {
+        // Only trim if ffmpeg is available
+        exec('which ffmpeg 2>/dev/null', $ffmpegOutput, $ffmpegExit);
+        if ($ffmpegExit !== 0) {
+            return $filePath;
+        }
+
+        $tempDir = sys_get_temp_dir();
+        $tempFile = tempnam($tempDir, 'duration_') . '.m4a';
+
+        $command = 'ffmpeg -i ' . escapeshellarg($filePath) .
+                   ' -t ' . escapeshellarg((string) $seconds) .
+                   ' -c:a alac -y ' . escapeshellarg($tempFile) . ' 2>&1';
 
         exec($command, $output, $exitCode);
 

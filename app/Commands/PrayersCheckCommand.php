@@ -20,6 +20,7 @@ class PrayersCheckCommand extends Command
                             {--timezone=Asia/Bahrain : Timezone}
                             {--variant=mshary : Adhan variant (mshary|makkah|madinah|generic)}
                             {--player=auto : Audio player (afplay|ffplay|auto)}
+                            {--duration= : Adhan playback duration in seconds (persists between runs)}
                             {--grace=2 : Grace window in minutes around prayer time}
                             {--log : Enable logging to stdout (default: silent)}
                             {--once : Only check the next upcoming prayer, then exit}
@@ -35,6 +36,8 @@ class PrayersCheckCommand extends Command
     private AudioPlayerService $audioPlayer;
 
     private string $timezone;
+
+    private const CONFIG_FILE = 'adhan_config.json';
 
     public function __construct(
         ?PrayerTimesService $prayerTimesService = null,
@@ -56,11 +59,15 @@ class PrayersCheckCommand extends Command
         $this->timezone = $this->option('timezone');
         $variant = $this->option('variant');
         $playerPref = $this->option('player');
+        $durationOption = $this->option('duration');
         $grace = (int) $this->option('grace');
         $logging = (bool) $this->option('log');
         $once = (bool) $this->option('once');
         $foreground = (bool) $this->option('foreground');
         $stateFile = $this->option('state-file');
+
+        // Resolve duration: CLI option > persisted config > default
+        $duration = $this->resolveDuration($durationOption);
 
         // --- Detect player ---
         $player = $this->audioPlayer->detect($playerPref);
@@ -73,10 +80,10 @@ class PrayersCheckCommand extends Command
         }
 
         if ($foreground) {
-            return $this->runForeground($city, $country, $method, $variant, $player, $grace, $logging);
+            return $this->runForeground($city, $country, $method, $variant, $player, $grace, $logging, $duration);
         }
 
-        return $this->runOnce($city, $country, $method, $variant, $player, $grace, $logging, $once, $stateFile);
+        return $this->runOnce($city, $country, $method, $variant, $player, $grace, $logging, $once, $stateFile, $duration);
     }
 
     /**
@@ -91,7 +98,8 @@ class PrayersCheckCommand extends Command
         int $grace,
         bool $logging,
         bool $onlyNext,
-        string $stateFile
+        string $stateFile,
+        int $duration
     ): int {
         try {
             $timings = $this->prayerTimesService->getTodayTimings($city, $country, $method);
@@ -118,7 +126,7 @@ class PrayersCheckCommand extends Command
                 }
 
                 if ($prayerTimes->isPrayerTime($prayer, $grace)) {
-                    $this->playAdhanSilently($prayer, $variant, $player, $logging);
+                    $this->playAdhanSilently($prayer, $variant, $player, $logging, $duration);
                     $playedToday[] = $prayer;
                     $played = true;
                 }
@@ -153,7 +161,8 @@ class PrayersCheckCommand extends Command
         string $variant,
         string $player,
         int $grace,
-        bool $logging
+        bool $logging,
+        int $duration
     ): int {
         $this->line('  <fg=cyan>Prayers Daemon — Foreground Mode</>');
         $this->line('  Press Ctrl+C to stop.');
@@ -180,7 +189,7 @@ class PrayersCheckCommand extends Command
 
                     if ($prayerTimes->isPrayerTime($prayer, $grace)) {
                         $this->line("  🕌 Playing Adhan for <fg=green;options=bold>$prayer</>");
-                        $this->playAdhanSilently($prayer, $variant, $player, true);
+                        $this->playAdhanSilently($prayer, $variant, $player, true, $duration);
                         $playedToday[] = $prayer;
                     }
                 }
@@ -203,7 +212,7 @@ class PrayersCheckCommand extends Command
     /**
      * Play Adhan with minimal output (silent mode).
      */
-    private function playAdhanSilently(string $prayer, string $variant, string $player, bool $logging): void
+    private function playAdhanSilently(string $prayer, string $variant, string $player, bool $logging, int $duration): void
     {
         $filePath = $this->adhanService->resolvePath($prayer, $variant);
 
@@ -215,11 +224,66 @@ class PrayersCheckCommand extends Command
             return;
         }
 
-        $this->audioPlayer->play($filePath, $player);
+        $this->audioPlayer->play($filePath, $player, null, $duration);
 
         if ($logging) {
-            $this->line("  ✅ Adhan played for <fg=green>$prayer</>");
+            $this->line("  ✅ Adhan played for <fg=green>$prayer</> ({$duration}s)");
         }
+    }
+
+    // -------------------------------------------------------------------------
+    // Duration config (persistent — shared with PrayersCommand)
+    // -------------------------------------------------------------------------
+
+    /**
+     * Resolve the Adhan playback duration.
+     * CLI option overrides and persists; otherwise reads from config; falls back to default.
+     */
+    private function resolveDuration(?string $durationOption): int
+    {
+        if ($durationOption !== null) {
+            $value = (int) $durationOption;
+            if ($value <= 0) {
+                throw new \InvalidArgumentException("Invalid duration: \"$durationOption\". Must be a positive number of seconds.");
+            }
+            $this->saveDuration($value);
+
+            return $value;
+        }
+
+        return $this->loadDuration();
+    }
+
+    private function loadDuration(): int
+    {
+        $path = $this->configPath();
+        if (! file_exists($path)) {
+            return AdhanService::FIRST_PHRASE_SECONDS;
+        }
+
+        try {
+            $data = json_decode((string) file_get_contents($path), true);
+            $value = (int) ($data['duration'] ?? 0);
+
+            return $value > 0 ? $value : AdhanService::FIRST_PHRASE_SECONDS;
+        } catch (\Throwable) {
+            return AdhanService::FIRST_PHRASE_SECONDS;
+        }
+    }
+
+    private function saveDuration(int $seconds): void
+    {
+        $path = $this->configPath();
+        $dir = dirname($path);
+        if (! is_dir($dir)) {
+            @mkdir($dir, 0755, true);
+        }
+        file_put_contents($path, json_encode(['duration' => $seconds], JSON_PRETTY_PRINT));
+    }
+
+    private function configPath(): string
+    {
+        return storage_path(self::CONFIG_FILE);
     }
 
     // -------------------------------------------------------------------------

@@ -11,6 +11,15 @@ class AdhanService
 
     public const VALID_VARIANTS = ['mshary', 'makkah', 'madinah', 'generic'];
 
+    /**
+     * Duration in seconds — first 4 phrases of the Adhan:
+     * 1) Allahu Akbar ×4
+     * 2) Ash-hadu an la ilaha illa Allah ×2
+     * 3) Ash-hadu anna Muhammadan Rasulullah ×2
+     * 4) Hayya 'ala as-salah ×2
+     */
+    public const FIRST_PHRASE_SECONDS = 40;
+
     private AudioPlayerService $audioPlayer;
 
     private array $variants;
@@ -97,8 +106,13 @@ class AdhanService
     /**
      * Play the Adhan for a given prayer and variant.
      * Returns true if playback was successful, false otherwise.
+     *
+     * @param  string      $prayer   Prayer name
+     * @param  string      $variant  Variant key
+     * @param  string|null $player   Player name (null = auto-detect)
+     * @param  int|null    $duration Duration in seconds (null = use FIRST_PHRASE_SECONDS)
      */
-    public function play(string $prayer, string $variant = 'mshary', ?string $player = null): bool
+    public function play(string $prayer, string $variant = 'mshary', ?string $player = null, ?int $duration = null): bool
     {
         self::validatePrayer($prayer);
         self::validateVariant($variant);
@@ -114,7 +128,9 @@ class AdhanService
             return false;
         }
 
-        return $this->audioPlayer->play($filePath, $player, "$prayer Adhan ({$this->getVariantName($variant)})");
+        $duration = $duration ?? self::FIRST_PHRASE_SECONDS;
+
+        return $this->audioPlayer->play($filePath, $player, "$prayer Adhan ({$this->getVariantName($variant)})", $duration);
     }
 
     /**

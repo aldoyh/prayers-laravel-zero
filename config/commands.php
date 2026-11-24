@@ -53,6 +53,8 @@ return [
         App\Commands\BuildCommand::class,
         App\Commands\PrayersCheckCommand::class,
         App\Commands\PrayersDaemonCommand::class,
+        App\Commands\PrayersApiCommand::class,
+        App\Commands\PrayersSyncCommand::class,
     ],
 
     /*

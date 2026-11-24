@@ -19,7 +19,7 @@ class PrayerTimesService
 
     public const DEFAULT_TIMEZONE = 'Asia/Bahrain';
 
-    private const CACHE_DURATION = 86400; // 24 hours
+    public const CACHE_DURATION = 86400; // 24 hours
 
     public const PRAYER_NAMES = ['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
 
@@ -149,6 +149,16 @@ class PrayerTimesService
         Cache::put($cacheKey, $response, now()->addSeconds(self::CACHE_DURATION));
 
         return $response;
+    }
+
+    /**
+     * Fetch from API, bypassing the 24-hour cache (used by --force sync).
+     */
+    public function fetchFresh(string $endpoint): array
+    {
+        // Bypass the Laravel cache entirely by appending a unique cache-bust
+        // token to the request URL.
+        return $this->fetch($endpoint . '&cacheBust=' . uniqid());
     }
 
     private function makeRequest(string $endpoint): array

@@ -25,7 +25,8 @@ class PrayersCommand extends Command
                             {--next : Show the next prayer and countdown}
                             {--prayer= : Specific prayer for Adhan (Fajr|Dhuhr|Asr|Maghrib|Isha)}
                             {--variant=mshary : Adhan variant (mshary|makkah|madinah|generic)}
-                            {--player=auto : Audio player (afplay|ffplay|auto)}';
+                            {--player=auto : Audio player (afplay|ffplay|auto)}
+                            {--duration= : Adhan playback duration in seconds (persists between runs)}';
 
     protected $aliases = ['prayers'];
 
@@ -36,6 +37,8 @@ class PrayersCommand extends Command
     private AdhanService $adhanService;
 
     private AudioPlayerService $audioPlayer;
+
+    private const CONFIG_FILE = 'adhan_config.json';
 
     public function __construct(
         ?PrayerTimesService $prayerTimesService = null,
@@ -66,6 +69,10 @@ class PrayersCommand extends Command
             $selectedPrayer = $this->option('prayer');
             $selectedVariant = $this->option('variant');
             $selectedPlayer = $this->option('player');
+            $durationOption = $this->option('duration');
+
+            // Resolve duration: CLI option > persisted config > default
+            $duration = $this->resolveDuration($durationOption);
 
             // --- Validate inputs ---
             if (! PrayerTimesService::isValidAction($action)) {
@@ -91,7 +98,7 @@ class PrayersCommand extends Command
                 'currenttime'      => $this->handleCurrent('Current Time', 'getCurrentTime', $timezone),
                 'currenttimestamp' => $this->handleCurrent('Current Timestamp', 'getCurrentTimestamp', $timezone),
                 'methods'          => $this->handleMethods(),
-                'playadhan'        => $this->handlePlayAdhan($selectedPrayer, $selectedVariant, $selectedPlayer),
+                'playadhan'        => $this->handlePlayAdhan($selectedPrayer, $selectedVariant, $selectedPlayer, $duration),
             };
         } catch (InvalidArgumentException $e) {
             $this->error($e->getMessage());
@@ -206,10 +213,11 @@ class PrayersCommand extends Command
     private function handlePlayAdhan(
         ?string $selectedPrayer,
         string $selectedVariant,
-        string $selectedPlayer
+        string $selectedPlayer,
+        int $duration
     ): int {
         if ($selectedPrayer) {
-            $this->playSingleAdhan($selectedPrayer, $selectedVariant, $selectedPlayer);
+            $this->playSingleAdhan($selectedPrayer, $selectedVariant, $selectedPlayer, $duration);
 
             return 0;
         }
@@ -246,7 +254,7 @@ class PrayersCommand extends Command
             : [$prayerChoice];
 
         foreach ($prayers as $prayer) {
-            $this->playSingleAdhan($prayer, $variantKey, $selectedPlayer);
+            $this->playSingleAdhan($prayer, $variantKey, $selectedPlayer, $duration);
             if ($prayerChoice === 'All') {
                 sleep(1);
             }
@@ -255,7 +263,7 @@ class PrayersCommand extends Command
         return 0;
     }
 
-    private function playSingleAdhan(string $prayer, string $variant, string $playerPref): void
+    private function playSingleAdhan(string $prayer, string $variant, string $playerPref, int $duration): void
     {
         $player = $this->audioPlayer->detect($playerPref);
 
@@ -274,12 +282,67 @@ class PrayersCommand extends Command
         }
 
         $variantName = $this->adhanService->getVariantName($variant);
-        $this->line("  Playing Adhan for <fg=green;options=bold>$prayer</> ($variantName) via $player");
+        $this->line("  Playing Adhan for <fg=green;options=bold>$prayer</> ($variantName) via $player — <fg=cyan>{$duration}s</>");
 
-        $this->audioPlayer->play($filePath, $player);
+        $this->audioPlayer->play($filePath, $player, null, $duration);
 
         $this->line("  Done: $prayer Adhan");
         $this->line('');
+    }
+
+    // -------------------------------------------------------------------------
+    // Duration config (persistent)
+    // -------------------------------------------------------------------------
+
+    /**
+     * Resolve the Adhan playback duration.
+     * CLI option overrides and persists; otherwise reads from config; falls back to default.
+     */
+    private function resolveDuration(?string $durationOption): int
+    {
+        if ($durationOption !== null) {
+            $value = (int) $durationOption;
+            if ($value <= 0) {
+                throw new InvalidArgumentException("Invalid duration: \"$durationOption\". Must be a positive number of seconds.");
+            }
+            $this->saveDuration($value);
+
+            return $value;
+        }
+
+        return $this->loadDuration();
+    }
+
+    private function loadDuration(): int
+    {
+        $path = $this->configPath();
+        if (! file_exists($path)) {
+            return AdhanService::FIRST_PHRASE_SECONDS;
+        }
+
+        try {
+            $data = json_decode((string) file_get_contents($path), true);
+            $value = (int) ($data['duration'] ?? 0);
+
+            return $value > 0 ? $value : AdhanService::FIRST_PHRASE_SECONDS;
+        } catch (\Throwable) {
+            return AdhanService::FIRST_PHRASE_SECONDS;
+        }
+    }
+
+    private function saveDuration(int $seconds): void
+    {
+        $path = $this->configPath();
+        $dir = dirname($path);
+        if (! is_dir($dir)) {
+            @mkdir($dir, 0755, true);
+        }
+        file_put_contents($path, json_encode(['duration' => $seconds], JSON_PRETTY_PRINT));
+    }
+
+    private function configPath(): string
+    {
+        return storage_path(self::CONFIG_FILE);
     }
 
     // -------------------------------------------------------------------------

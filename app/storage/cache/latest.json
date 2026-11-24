@@ -1,0 +1,23 @@
+{
+    "success": true,
+    "timestamp": "2026-11-10T16:30:38+00:00",
+    "timezone": "Asia/Bahrain",
+    "city": "Manama",
+    "country": "Bahrain",
+    "method": "4",
+    "timings": {
+        "Fajr": "04:31",
+        "Sunrise": "05:53",
+        "Dhuhr": "11:22",
+        "Asr": "14:29",
+        "Sunset": "16:50",
+        "Maghrib": "16:50",
+        "Isha": "18:20",
+        "Imsak": "04:21",
+        "Midnight": "23:21",
+        "Firstthird": "21:11",
+        "Lastthird": "01:32"
+    },
+    "refreshed_at": "2026-11-10T16:30:38+00:00",
+    "from_cache": true
+}
