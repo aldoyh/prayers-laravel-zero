@@ -131,7 +131,7 @@ php prayers-cli prayers:times --action=playadhan --variant=mshary --player=ffpla
 | Option      | Values                                      |
 |-------------|---------------------------------------------|
 | **Prayers** | `Fajr`, `Dhuhr`, `Asr`, `Maghrib`, `Isha` |
-| **Variants**| `mshary` (default), `makkah`, `madinah`, `generic` |
+| **Variants**| `mshary` (default), `mshary-short` (first Takbir only), `makkah`, `madinah`, `generic` |
 | **Players** | `auto` (default), `afplay` (macOS), `ffplay` (requires ffmpeg) |
 
 ---

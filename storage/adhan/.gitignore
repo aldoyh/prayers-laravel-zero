@@ -6,3 +6,4 @@
 !*.gitignore
 *.m4a
 !mshary/*.m4a
+!mshary/*-short.m4a

@@ -29,7 +29,7 @@ Created architecture to support multiple Adhan variants:
 Updated `PrayersCommand.php` with:
 - New command-line options:
   - `--prayer=Fajr|Dhuhr|Asr|Maghrib|Isha`
-  - `--variant=mshary|makkah|madinah|generic`
+  - `--variant=mshary|mshary-short|makkah|madinah|generic`
   - `--player=afplay|ffplay|auto`
   
 - Interactive menu system for selecting variants and prayers

@@ -9,16 +9,16 @@ class AdhanService
 {
     public const VALID_PRAYERS = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
 
-    public const VALID_VARIANTS = ['mshary', 'makkah', 'madinah', 'generic'];
+    public const VALID_VARIANTS = ['mshary', 'mshary-short', 'makkah', 'madinah', 'generic'];
 
     /**
-     * Duration in seconds — first 4 phrases of the Adhan:
+     * Duration in seconds — first 2 phrases of the Adhan:
      * 1) Allahu Akbar ×4
      * 2) Ash-hadu an la ilaha illa Allah ×2
-     * 3) Ash-hadu anna Muhammadan Rasulullah ×2
-     * 4) Hayya 'ala as-salah ×2
      */
-    public const FIRST_PHRASE_SECONDS = 40;
+    public const FIRST_PHRASE_SECONDS = 20;
+    public const FIRST_TWO_PHRASES_SECONDS = 20;
+    public const FIRST_PHRASES_SECONDS = 20;
 
     private AudioPlayerService $audioPlayer;
 
@@ -128,6 +128,12 @@ class AdhanService
             return false;
         }
 
+        // Pre-trimmed variants (e.g. mshary-short) are already the right length — play full file
+        $isShortVariant = str_ends_with($variant, '-short');
+        if ($isShortVariant) {
+            return $this->audioPlayer->play($filePath, $player, "$prayer Adhan ({$this->getVariantName($variant)})", null);
+        }
+
         $duration = $duration ?? self::FIRST_PHRASE_SECONDS;
 
         return $this->audioPlayer->play($filePath, $player, "$prayer Adhan ({$this->getVariantName($variant)})", $duration);
@@ -147,6 +153,16 @@ class AdhanService
                     'Asr'     => 'mshary/mshary.m4a',
                     'Maghrib' => 'mshary/mshary.m4a',
                     'Isha'    => 'mshary/mshary.m4a',
+                ],
+            ],
+            'mshary-short' => [
+                'name'  => 'Mishary — First Takbir Only (Allahu Akbar)',
+                'files' => [
+                    'Fajr'    => 'mshary/fajr-short.m4a',
+                    'Dhuhr'   => 'mshary/mshary-short.m4a',
+                    'Asr'     => 'mshary/mshary-short.m4a',
+                    'Maghrib' => 'mshary/mshary-short.m4a',
+                    'Isha'    => 'mshary/mshary-short.m4a',
                 ],
             ],
             'makkah' => [
